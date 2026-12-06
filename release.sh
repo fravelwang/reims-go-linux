@@ -20,6 +20,7 @@ if [ ! -x src/build/bin/reims-go ]; then
   exit 1
 fi
 install -m 0755 src/build/bin/reims-go "$STAGE/reims-go"
+install -m 0644 src/build/appicon.png "$STAGE/reims-go.png"
 
 # 2. 插件包（package.sh 已在上面跑过）
 cp dist/community.reimsctl.linux-*.zip "$STAGE/"
@@ -35,6 +36,25 @@ BIN="${PREFIX:-$HOME/.local/bin}"
 mkdir -p "$BIN"
 install -m 0755 reims-go "$BIN/reims-go"
 echo "已安装到 $BIN/reims-go"
+
+# 桌面图标与启动器条目
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+APP_DIR="$HOME/.local/share/applications"
+mkdir -p "$ICON_DIR" "$APP_DIR"
+install -m 0644 reims-go.png "$ICON_DIR/reims-go.png"
+cat > "$APP_DIR/reims-go.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Reims-Go
+Comment=macOS VM launcher (reims-vgpu)
+Exec=$BIN/reims-go
+Icon=reims-go
+Terminal=false
+Categories=System;Emulator;
+StartupWMClass=Reims-go
+DESKTOP
+update-desktop-database "$APP_DIR" 2>/dev/null || true
+echo "已写入 $APP_DIR/reims-go.desktop"
 
 PLUGIN=$(ls community.reimsctl.linux-*.zip | head -1)
 "$BIN/reims-go" plugin install "$PLUGIN"
