@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "community.reimsctl.linux",
+  "version": "0.1.0",
+  "name": {
+    "zh-CN": "reims-ctl（Linux 驱动）",
+    "en-US": "reims-ctl (Linux driver)"
+  },
+  "description": {
+    "zh-CN": "把本机的 reims-ctl 命令行包装成一个 Reims-Go 客体驱动，让界面在 Linux 上管理 reims-vgpu 的虚拟机",
+    "en-US": "Wraps the local reims-ctl CLI as a Reims-Go guest driver so the UI can manage reims-vgpu VMs on Linux"
+  },
+  "publisher": "fravel",
+  "license": "MIT",
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
+  "platforms": ["*"],
+  "entry": {
+    "sidecar": "sidecar/reims-ctl-driver"
+  },
+  "permissions": [
+    "driver:vm",
+    "process:spawn",
+    "vm:control",
+    "vm:read",
+    "log:read"
+  ],
+  "activation": ["onStartup"],
+  "contributes": {
+    "guestDrivers": [
+      {
+        "id": "reims-ctl",
+        "name": {
+          "zh-CN": "reims-ctl（本机）",
+          "en-US": "reims-ctl (local)"
+        },
+        "description": {
+          "zh-CN": "通过 reims-ctl 管理本机的 reims-vgpu 虚拟机",
+          "en-US": "Manages local reims-vgpu VMs through reims-ctl"
+        },
+        "runtimeKind": "reims-vgpu",
+        "capabilities": ["qmp"]
+      }
+    ]
+  }
+}

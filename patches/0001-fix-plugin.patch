@@ -1,0 +1,30 @@
+From e10c1cd216d00b7e26ffa9b5715bf503f50786ea Mon Sep 17 00:00:00 2001
+From: fravelwang <fravelwang@gmail.com>
+Date: Sun, 6 Dec 2026 22:54:30 +0800
+Subject: [PATCH 1/5] =?UTF-8?q?fix(plugin):=20=E8=A7=A3=E5=8E=8B=E6=8F=92?=
+ =?UTF-8?q?=E4=BB=B6=E5=8C=85=E6=97=B6=E4=BF=9D=E7=95=99=E6=96=87=E4=BB=B6?=
+ =?UTF-8?q?=E6=9D=83=E9=99=90=E4=BD=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ internal/plugin/package.go | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/internal/plugin/package.go b/internal/plugin/package.go
+index 3936974..a2aba7e 100644
+--- a/internal/plugin/package.go
++++ b/internal/plugin/package.go
+@@ -997,6 +997,11 @@ func extractPluginZip(archivePath, destDir string) error {
+ 		if closeErr != nil {
+ 			return closeErr
+ 		}
++		// The zip carries POSIX permission bits (a sidecar must stay executable);
++		// os.Create drops them, so restore them here. A no-op on Windows.
++		if mode := f.Mode(); mode&0o111 != 0 {
++			_ = os.Chmod(target, mode.Perm())
++		}
+ 		if n > maxZipFileBytes {
+ 			return fmt.Errorf("plugin zip entry %s exceeds max file size", f.Name)
+ 		}

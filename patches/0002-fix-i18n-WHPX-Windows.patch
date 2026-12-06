@@ -1,0 +1,64 @@
+From 5d5e24df4cacac307b2ebd828d380654ff6ec5b2 Mon Sep 17 00:00:00 2001
+From: fravelwang <fravelwang@gmail.com>
+Date: Sun, 6 Dec 2026 22:54:30 +0800
+Subject: [PATCH 2/5] =?UTF-8?q?fix(i18n):=20WHPX=20=E5=B0=B1=E7=BB=AA?=
+ =?UTF-8?q?=E6=96=87=E6=A1=88=E5=8E=BB=E6=8E=89=20Windows=20=E7=BB=84?=
+ =?UTF-8?q?=E4=BB=B6=E5=90=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ internal/i18n/catalog_gen.go | 4 ++--
+ locales/en-US/native.json    | 2 +-
+ locales/zh-CN/native.json    | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/internal/i18n/catalog_gen.go b/internal/i18n/catalog_gen.go
+index ee15987..5c67573 100644
+--- a/internal/i18n/catalog_gen.go
++++ b/internal/i18n/catalog_gen.go
+@@ -192,7 +192,7 @@ var catalog = map[Locale]map[string]string{
+ 		"doctor.whpx.hypervisor_off": "未随系统启动（BIOS 虚拟化已开启，Hypervisor 启动已关闭；启用并重启 Windows 后可用）",
+ 		"doctor.whpx.missing": "未启用（请点击一键启用 HypervisorPlatform 并重启 Windows）",
+ 		"doctor.whpx.no_hv": "已加载 WinHvPlatform.dll，但未检测到虚拟化（请在 BIOS 开启 VT-x/AMD-V）",
+-		"doctor.whpx.ok": "可用（WinHvPlatform.dll 已就绪，hypervisor 运行中）",
++		"doctor.whpx.ok": "可用（hypervisor 运行中）",
+ 		"doctor.whpx.unsupported": "非 Windows 宿主（当前处于跨平台开发模式）",
+ 		"eject": "弹出安装盘",
+ 		"elevateActionFallbackDesc": "随后将弹出系统 UAC 授权提示，本程序不会自动重启 Windows。",
+@@ -1008,7 +1008,7 @@ var catalog = map[Locale]map[string]string{
+ 		"doctor.whpx.hypervisor_off": "Turned off on boot (BIOS virtualization is on, hypervisor launch is off; enable and restart Windows)",
+ 		"doctor.whpx.missing": "Not enabled (enable Windows Hypervisor Platform and restart Windows)",
+ 		"doctor.whpx.no_hv": "WinHvPlatform.dll present, but no hypervisor detected (enable VT-x/AMD-V in BIOS)",
+-		"doctor.whpx.ok": "Ready (WinHvPlatform.dll active, hypervisor running)",
++		"doctor.whpx.ok": "Ready (hypervisor active)",
+ 		"doctor.whpx.unsupported": "Non-Windows host (cross-platform dev mode)",
+ 		"eject": "Eject installer",
+ 		"elevateActionFallbackDesc": "A Windows UAC prompt will follow. Reims-Go will not reboot Windows automatically.",
+diff --git a/locales/en-US/native.json b/locales/en-US/native.json
+index eccb2c8..ea2002f 100644
+--- a/locales/en-US/native.json
++++ b/locales/en-US/native.json
+@@ -133,7 +133,7 @@
+   "doctor.apple_virtualization.ready": "Ready",
+   "doctor.apple_virtualization.unavailable": "Unavailable",
+   "doctor.whpx": "Windows Hypervisor Platform (WHPX)",
+-  "doctor.whpx.ok": "Ready (WinHvPlatform.dll active, hypervisor running)",
++    "doctor.whpx.ok": "Ready (hypervisor active)",
+   "doctor.whpx.no_hv": "WinHvPlatform.dll present, but no hypervisor detected (enable VT-x/AMD-V in BIOS)",
+   "doctor.whpx.missing": "Not enabled (enable Windows Hypervisor Platform and restart Windows)",
+   "doctor.whpx.unsupported": "Non-Windows host (cross-platform dev mode)",
+diff --git a/locales/zh-CN/native.json b/locales/zh-CN/native.json
+index b8020ea..e3b8486 100644
+--- a/locales/zh-CN/native.json
++++ b/locales/zh-CN/native.json
+@@ -133,7 +133,7 @@
+   "doctor.apple_virtualization.ready": "可用",
+   "doctor.apple_virtualization.unavailable": "不可用",
+   "doctor.whpx": "Windows 虚拟机监控程序平台 (WHPX)",
+-  "doctor.whpx.ok": "可用（WinHvPlatform.dll 已就绪，hypervisor 运行中）",
++    "doctor.whpx.ok": "可用（hypervisor 运行中）",
+   "doctor.whpx.no_hv": "已加载 WinHvPlatform.dll，但未检测到虚拟化（请在 BIOS 开启 VT-x/AMD-V）",
+   "doctor.whpx.missing": "未启用（请点击一键启用 HypervisorPlatform 并重启 Windows）",
+   "doctor.whpx.unsupported": "非 Windows 宿主（当前处于跨平台开发模式）",

@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""reims-ctl sidecar driver for Reims-Go on Linux.
+
+Speaks Content-Length framed JSON-RPC 2.0 on stdio (the protocol the host's
+plugin.SidecarSupervisor uses) and maps `driver/*` calls onto the local
+`reims-ctl` command line.
+
+Only the calls that make sense for an externally managed VM are implemented;
+anything optional (snapshot, clone, resize) is absent, so the host never shows
+it in the UI.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+DRIVER_ID = "reims-ctl"
+DRIVER_NAME = "reims-ctl（本机）"
+def reims_bin():
+    """Find reims-ctl even when the host process has a minimal PATH."""
+    explicit = os.environ.get("REIMS_CTL")
+    if explicit:
+        return explicit
+    found = shutil.which("reims-ctl")
+    if found:
+        return found
+    for candidate in (
+        os.path.expanduser("~/.cargo/bin/reims-ctl"),
+        "/usr/local/bin/reims-ctl",
+        "/usr/bin/reims-ctl",
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+    return "reims-ctl"
+TIMEOUT = 120
+
+
+def log(msg):
+    sys.stderr.write("[reims-ctl-driver] %s\n" % msg)
+    sys.stderr.flush()
+
+
+def run(args, timeout=TIMEOUT):
+    """Run reims-ctl and return (returncode, stdout, stderr)."""
+    cmd = [reims_bin()] + args
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except FileNotFoundError:
+        return 127, "", "reims-ctl not found (set REIMS_CTL or put it on PATH)"
+    except subprocess.TimeoutExpired:
+        return 124, "", "reims-ctl timed out after %ss" % timeout
+
+
+def read_frames(stream):
+    """Yield one JSON object per Content-Length frame."""
+    while True:
+        headers = {}
+        while True:
+            line = stream.readline()
+            if not line:
+                return
+            if line in (b"\r\n", b"\n"):
+                break
+            try:
+                k, v = line.decode("ascii", "replace").split(":", 1)
+            except ValueError:
+                continue
+            headers[k.strip().lower()] = v.strip()
+        try:
+            length = int(headers.get("content-length", "0"))
+        except ValueError:
+            return
+        if length <= 0:
+            continue
+        body = stream.read(length)
+        if not body:
+            return
+        try:
+            yield json.loads(body)
+        except json.JSONDecodeError as exc:
+            log("bad JSON: %s" % exc)
+
+
+def write_msg(obj):
+    payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    out = sys.stdout.buffer
+    out.write(b"Content-Length: %d\r\n\r\n" % len(payload))
+    out.write(payload)
+    out.flush()
+
+
+def list_vms():
+    code, out, err = run(["list", "--json"])
+    if code != 0:
+        raise RuntimeError(err.strip() or "reims-ctl list failed")
+    try:
+        raw = json.loads(out)
+    except json.JSONDecodeError:
+        raise RuntimeError("reims-ctl list --json gave unparsable output")
+    vms = []
+    for item in raw:
+        vms.append(
+            {
+                "name": item.get("name", ""),
+                "driver_id": DRIVER_ID,
+                "driver_name": DRIVER_NAME,
+                "state": item.get("state", "stopped"),
+                "pid": item.get("pid"),
+                "directory": item.get("dir", ""),
+            }
+        )
+    return {"vms": vms}
+
+
+def show_vm(name):
+    code, out, err = run(["list", "--json"])
+    if code != 0:
+        raise RuntimeError(err.strip() or "reims-ctl list failed")
+    for item in json.loads(out):
+        if item.get("name") == name:
+            vm = {
+                "name": name,
+                "driver_id": DRIVER_ID,
+                "driver_name": DRIVER_NAME,
+                "state": item.get("state", "stopped"),
+                "pid": item.get("pid"),
+                "directory": item.get("dir", ""),
+            }
+            fill_details(vm)
+            return vm
+    raise RuntimeError("no VM named %r" % name)
+
+
+def fill_details(vm):
+    """`reims-ctl show` has no --json, so read the few fields we want from text."""
+    code, out, _ = run(["show", vm["name"]])
+    if code != 0:
+        return
+    for line in out.splitlines():
+        kv = line.strip().split(None, 1)
+        if len(kv) != 2:
+            continue
+        key, value = kv[0], kv[1].strip()
+        if key == "cpus":
+            try:
+                vm["cpus"] = int(value)
+            except ValueError:
+                pass
+        elif key == "memory":
+            vm["memory"] = value
+        elif key == "disk":
+            vm["disk_summary"] = value
+        elif key == "directory":
+            vm.setdefault("directory", os.path.expanduser(value))
+
+
+def start_vm(params):
+    name = params.get("name")
+    if not name:
+        raise RuntimeError("driver/start needs a VM name")
+    code, out, err = run(["start", name], timeout=300)
+    logs = [l for l in (out + err).splitlines() if l.strip()]
+    if code != 0:
+        raise RuntimeError("reims-ctl start failed: %s" % (err.strip() or out.strip()))
+    return {"logs": logs, "post_start": []}
+
+
+def stop_vm(params):
+    name = params.get("name")
+    if not name:
+        raise RuntimeError("driver/stop needs a VM name")
+    code, out, err = run(["stop", name], timeout=300)
+    logs = [l for l in (out + err).splitlines() if l.strip()]
+    if code != 0:
+        raise RuntimeError("reims-ctl stop failed: %s" % (err.strip() or out.strip()))
+    return {"logs": logs}
+
+
+def phase_of(params):
+    name = params.get("name")
+    try:
+        vm = show_vm(name)
+    except Exception:
+        return {"phase": "normal"}
+    return {"phase": "normal" if vm.get("state") == "stopped" else "normal"}
+
+
+def logs_of(params):
+    name = params.get("name")
+    code, out, _ = run(["logs", name], timeout=30)
+    lines = out.splitlines() if code == 0 else []
+    return {"logs": lines[-200:]}
+
+
+def plugin_initialize(params):
+    """Handshake: echo the host's pluginApi so a version mismatch is impossible."""
+    return {
+        "pluginApi": params.get("pluginApi", "1.3.0"),
+        "capabilities": {},
+    }
+
+
+HANDLERS = {
+    "plugin/initialize": plugin_initialize,
+    "plugin/shutdown": lambda p: {},
+    "plugin/localeChanged": lambda p: {},
+    "driver/list": lambda p: list_vms(),
+    "driver/show": lambda p: show_vm(p.get("name")),
+    "driver/start": start_vm,
+    "driver/stop": stop_vm,
+    "driver/phase": phase_of,
+    "driver/logs": logs_of,
+    "driver/validateCreate": lambda p: {"issues": []},
+    "driver/validateSet": lambda p: {"issues": []},
+}
+
+
+def main():
+    log("started, reims-ctl=%s" % reims_bin())
+    for msg in read_frames(sys.stdin.buffer):
+        if not isinstance(msg, dict):
+            continue
+        if "method" not in msg:
+            continue  # a response to something we never ask; ignore
+        rid = msg.get("id")
+        method = msg.get("method")
+        params = msg.get("params") or {}
+        handler = HANDLERS.get(method)
+        if handler is None:
+            write_msg(
+                {
+                    "jsonrpc": "2.0",
+                    "id": rid,
+                    "error": {"code": -32601, "message": "unsupported method %s" % method},
+                }
+            )
+            continue
+        try:
+            result = handler(params if isinstance(params, dict) else {})
+            write_msg({"jsonrpc": "2.0", "id": rid, "result": result})
+        except Exception as exc:  # noqa: BLE001 - one bad call must not kill the sidecar
+            log("%s failed: %s" % (method, exc))
+            write_msg(
+                {
+                    "jsonrpc": "2.0",
+                    "id": rid,
+                    "error": {"code": -32000, "message": str(exc)},
+                }
+            )
+
+
+if __name__ == "__main__":
+    main()
