@@ -1,3 +1,26 @@
+## 实现注意（踩过的坑）
+
+写 Linux 宿主探测时踩过的几个坑，改这块前先看一眼：
+
+### `/proc/<pid>/stat` 不能直接 `strings.Fields`
+
+字段 2（comm）包在括号里，**进程名本身可能含空格和括号**，直接切分会让之后所有下标整体偏移，
+CPU 时间、启动时间、内存全读错。按**最后一个 `)`** 截断再切分，之后 `fields[0]` 是字段 3（state），
+于是 utime=`fields[11]`、stime=`fields[12]`、starttime=`fields[19]`、rss=`fields[21]`。
+
+### 盘符枚举的三个坑
+
+| 坑 | 正确做法 |
+| :--- | :--- |
+| 用 `strings.HasPrefix(home, root)` 判系统盘时，`/` 恒真会抢先命中 | 按**设备号**（`stat.Dev`）比较 |
+| btrfs 子卷共用同一设备和可用空间，按挂载点列出会得到一堆同容量假盘 | 按**设备**去重 |
+| 分区（sysfs 里有 `partition` 属性）不暴露 `removable` | 查**父块设备** |
+
+### 其他
+
+- `/proc/<pid>/stat` 的 starttime 是**自开机以来的 tick**，不是进程启动至今；要减去 `/proc/uptime`
+- USER_HZ 用 `getconf CLK_TCK` 取，不要硬编码 100
+
 # Reims-Go on Linux
 
 把官方的 Windows 图形界面 `Reims-Go` 编译到 Linux 上，并让它通过插件驱动管理本机的
